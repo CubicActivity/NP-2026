@@ -443,8 +443,7 @@ class ParkingLot{
 }
 
 
-//public
-class ParkingLotTest {
+public class ParkingLotTest {
     private static ParkingLot lot = null;
 
     private static String plateArg(String token) {

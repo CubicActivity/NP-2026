@@ -482,8 +482,7 @@ class UserValidation {
 // Validators have a name (e.g. V) and a type: STR (Labs.Lab2A.Validator<String>) or INT (Labs.Lab2A.Validator<Integer>).
 // NULL means null. Values must not contain spaces.
 
-//public
-class Lab2 {
+public class Lab2 {
     private static final Map<String, Validator<?>> vals = new HashMap<>();
     private static final Map<String, String> types = new HashMap<>();
 

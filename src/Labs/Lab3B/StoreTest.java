@@ -424,8 +424,7 @@ class Store {
     }
 }
 
-//public
-class StoreTest {
+public class StoreTest {
     private static void printList(List<Product> list) {
         if (list.isEmpty()) {
             System.out.println("No products");

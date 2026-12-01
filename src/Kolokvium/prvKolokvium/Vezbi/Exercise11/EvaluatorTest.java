@@ -1,4 +1,4 @@
-//package Kolokvium.prvKolokvium;
+package Kolokvium.prvKolokvium.Vezbi.Exercise11;
 
 import java.util.Arrays;
 import java.util.Scanner;

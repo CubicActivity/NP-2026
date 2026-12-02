@@ -76,6 +76,7 @@ class Inventory {
         productMap.put(product.getId(), product);
 //        categoryPrice.put(product.getCategory(), product.getPrice());
 
+        //cleaner way is: return productMap.putIfAbsent(product.getId(), product) == null;
         return true;
     }
 

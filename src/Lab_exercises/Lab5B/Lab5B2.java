@@ -1,3 +1,116 @@
+/*
+public class Lab5Task2 {
+    private static final Feed feed = new Feed();
+
+    private static String rest(String[] p, int from) {
+        return String.join(" ", java.util.Arrays.copyOfRange(p, from, p.length));
+    }
+
+    private static void run(String[] p) {
+        switch (p[0]) {
+            case "POST":
+                System.out.println("Added: " + feed.addPost(new Post(p[1], p[2], rest(p, 3))));
+                break;
+            case "FIND": {
+                Post post = feed.findById(p[1]);
+                System.out.println(post == null ? "Not found" : post.toString());
+                break;
+            }
+            case "TAGS": {
+                Post post = feed.findById(p[1]);
+                System.out.println(post == null ? "Not found" : "Tags of " + p[1] + ": " + post.getHashtags());
+                break;
+            }
+            case "CLEAR_TAGS":
+                try {
+                    feed.findById(p[1]).getHashtags().clear();
+                } catch (UnsupportedOperationException e) {
+                    // an unmodifiable result is also fine
+                }
+                System.out.println("Cleared copy");
+                break;
+            case "REMOVE":
+                System.out.println("Removed: " + feed.removePost(p[1]));
+                break;
+            case "SIZE":
+                System.out.println("Size: " + feed.size());
+                break;
+            case "AUTHORS":
+                System.out.println("Authors: " + feed.getAuthors());
+                break;
+            case "CLEAR_AUTHORS":
+                try {
+                    feed.getAuthors().clear();
+                } catch (UnsupportedOperationException e) {
+                    // an unmodifiable result is also fine
+                }
+                System.out.println("Cleared copy");
+                break;
+            case "BY":
+                System.out.println("Posts by " + p[1] + ": " + feed.postsBy(p[1]));
+                break;
+            case "TAG_COUNTS":
+                System.out.println("Tag counts: " + feed.tagCounts());
+                break;
+            case "WITH_TAG":
+                System.out.println("Posts with #" + p[1] + ": " + feed.postsWithTag(p[1]));
+                break;
+            case "CLEAR_WITH_TAG":
+                try {
+                    feed.postsWithTag(p[1]).clear();
+                } catch (UnsupportedOperationException e) {
+                    // an unmodifiable result is also fine
+                }
+                System.out.println("Cleared copy");
+                break;
+            case "FOLLOW":
+                System.out.println("Followed: " + feed.follow(p[1], p[2]));
+                break;
+            case "UNFOLLOW":
+                System.out.println("Unfollowed: " + feed.unfollow(p[1], p[2]));
+                break;
+            case "FOLLOWING":
+                System.out.println(p[1] + " follows: " + feed.getFollowing(p[1]));
+                break;
+            case "CLEAR_FOLLOWING":
+                try {
+                    feed.getFollowing(p[1]).clear();
+                } catch (UnsupportedOperationException e) {
+                    // an unmodifiable result is also fine
+                }
+                System.out.println("Cleared copy");
+                break;
+            case "FOLLOWERS":
+                System.out.println("Followers of " + p[1] + ": " + feed.getFollowers(p[1]));
+                break;
+            case "MUTUAL":
+                System.out.println("Mutual of " + p[1] + ": " + feed.mutualFollows(p[1]));
+                break;
+            case "FEED":
+                System.out.println("Feed for " + p[1] + ": " + feed.feedFor(p[1]));
+                break;
+            case "TRENDING":
+                System.out.println("Trending: " + feed.trending(Integer.parseInt(p[1])));
+                break;
+            default:
+                System.out.println("Unknown command");
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
+        String line;
+        while ((line = in.readLine()) != null) {
+            line = line.trim();
+            if (line.isEmpty()) continue;
+            String[] p = line.split("\\s+");
+            if (p[0].equals("END")) break;
+            run(p);
+        }
+    }
+}
+*/
+
 package Lab_exercises.Lab5B;
 
 import java.util.*;

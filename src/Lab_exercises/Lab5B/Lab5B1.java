@@ -1,4 +1,4 @@
-package Lab_exercises.Lab5A;
+package Lab_exercises.Lab5B;
 
 import java.util.*;
 import java.util.stream.Collectors;

@@ -131,6 +131,7 @@ class UnknownDishException extends Exception {
     }
 }
 
+
 class MenuItem {
     // TODO: name, category, price
     private String name, category;
@@ -190,7 +191,7 @@ class Restaurant {
         // TODO
         MenuItem d = menu.get(dish);
         if(d == null) throw new UnknownDishException(dish, name);
-        return menu.get(dish);
+        return d;
     }
 }
 

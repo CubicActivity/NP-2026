@@ -295,7 +295,10 @@ class LabSystem {
 
             executor.submit(() -> {
                 for(Submission s : part){
-                    bestSubmissionPerTask.merge(s.getTask(), s, LabSystem::better);
+                    bestSubmissionPerTask.merge(s.getTask(), s, (a, b) -> {
+                        if(a.getPoints() != b.getPoints()) return a.getPoints() > b.getPoints() ? a : b;
+                        return a.getStudentId().compareTo(b.getStudentId()) <= 0 ? a : b;
+                    });
                 }
             });
         }
@@ -309,12 +312,6 @@ class LabSystem {
             bestStudents.put(task, bestSubmissionPerTask.get(task).getStudentId());
         }
         return bestStudents;
-    }
-
-    // more points wins, on equal points the smaller index wins
-    private static Submission better(Submission a, Submission b) {
-        if(a.getPoints() != b.getPoints()) return a.getPoints() > b.getPoints() ? a : b;
-        return a.getStudentId().compareTo(b.getStudentId()) <= 0 ? a : b;
     }
 }
 

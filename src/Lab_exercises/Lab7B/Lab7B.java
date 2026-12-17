@@ -266,20 +266,19 @@ class SharedCounter {
     }
 }
 
+// Part B
 class Statistics {
-    private final Lock lock = new ReentrantLock();
     private int total = 0;
     private int passed = 0;
     private int sum = 0;
     private int max = 0;
+    private final Lock lock = new ReentrantLock();
 
     public void record(Submission s) {
         lock.lock();
         try {
             total++;
-            if (s.getPoints() >= LabSystem.PASS) {
-                passed++;
-            }
+            if(s.getPoints() >= 50) passed++;
             sum += s.getPoints();
             max = Math.max(max, s.getPoints());
         } finally {
@@ -289,21 +288,37 @@ class Statistics {
 
     public int getTotal() {
         lock.lock();
-        try { return total; } finally { lock.unlock(); }
+        try {
+            return total;
+        } finally {
+            lock.unlock();
+        }
     }
 
     public int getPassed() {
         lock.lock();
-        try { return passed; } finally { lock.unlock(); }
+        try {
+            return passed;
+        } finally {
+            lock.unlock();
+        }
     }
 
     public int getSum() {
         lock.lock();
-        try { return sum; } finally { lock.unlock(); }
+        try {
+            return sum;
+        } finally {
+            lock.unlock();
+        }
     }
 
     public int getMax() {
         lock.lock();
-        try { return max; } finally { lock.unlock(); }
+        try {
+            return max;
+        } finally {
+            lock.unlock();
+        }
     }
 }

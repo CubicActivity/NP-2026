@@ -215,20 +215,35 @@ class LabSystem {
     // ================= PART B =================
 
     // B1
+//    public Statistics statisticsConcurrently() throws InterruptedException {
+//        Statistics stats = new Statistics();
+//        List<Thread> threadList = new ArrayList<>();
+//
+//        // one thread per room, each records every submission of its room
+//        for(List<Submission> roomList : rooms.values()){
+//            threadList.add(new Thread(() -> {
+//                for(Submission s : roomList) stats.record(s);
+//            }));
+//        }
+//
+//        for(Thread t : threadList) t.start();
+//        for(Thread t : threadList) t.join();
+//
+//        return stats;
+//    }
     public Statistics statisticsConcurrently() throws InterruptedException {
         Statistics stats = new Statistics();
-        List<Thread> threadList = new ArrayList<>();
+        ExecutorService executor = Executors.newFixedThreadPool(Math.max(1, rooms.size()));
 
-        // one thread per room, each records every submission of its room
         for(List<Submission> roomList : rooms.values()){
-            threadList.add(new Thread(() -> {
+            Runnable task = () -> {
                 for(Submission s : roomList) stats.record(s);
-            }));
+            };
+            executor.submit(task);
         }
 
-        for(Thread t : threadList) t.start();
-        for(Thread t : threadList) t.join();
-
+        executor.shutdown();
+        executor.awaitTermination(1, TimeUnit.MINUTES);
         return stats;
     }
 

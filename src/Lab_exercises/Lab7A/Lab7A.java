@@ -131,11 +131,8 @@ System.out.println(system.countPassedWithSharedCounter());
 */
 
 //package Lab_exercises.Lab7A;
-
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.locks.*;
-import java.util.function.*;
 import java.util.stream.*;
 
 class Main {
@@ -195,146 +192,152 @@ class LabSystem {
         return rooms.values().stream().flatMap(List::stream);
     }
 
-    private void startAndJoin(List<? extends Thread> threads) throws InterruptedException {
-        for (Thread t : threads) {
-            t.start();
-        }
-        for (Thread t : threads) {
-            t.join();
-        }
-    }
-
     // 1
     public List<Submission> passedSubmissions(String task) {
-        Comparator<Submission> order = Comparator
-                .comparingInt(Submission::getPoints).reversed()
-                .thenComparing(Submission::getStudentId);
-
-        return all()
-                .filter(s -> s.getTask().equals(task))
-                .filter(s -> s.getPoints() >= PASS)
-                .sorted(order)
-                .collect(Collectors.toList());
+        // вашиот код тука / your code here
+        return all().filter(s -> s.getTask().equals(task) && s.getPoints() >= PASS).sorted(Comparator.comparing(Submission::getPoints).reversed().thenComparing(Submission::getStudentId)).collect(Collectors.toList());
     }
 
     // 2
     public Map<String, Integer> totalPointsByStudent() {
-        Collector<Submission, ?, Map<String, Integer>> bestPerTask =
-                Collectors.toMap(Submission::getTask, Submission::getPoints, Math::max);
-
-        Collector<Submission, ?, Integer> sumOfBest =
-                Collectors.collectingAndThen(bestPerTask,
-                        best -> best.values().stream().mapToInt(Integer::intValue).sum());
-
-        return all().collect(Collectors.groupingBy(Submission::getStudentId, TreeMap::new, sumOfBest));
+        // вашиот код тука / your code here
+        return all().collect(Collectors.groupingBy(Submission::getStudentId, TreeMap::new, Collectors.collectingAndThen(Collectors.toMap(Submission::getTask, Submission::getPoints, Math::max), best -> best.values().stream().mapToInt(i -> i).sum())));
     }
 
     // 3
     public int countPassedConcurrently() throws InterruptedException {
-        List<RoomCounter> counters = new ArrayList<>();
-        for (List<Submission> roomSubmissions : rooms.values()) {
-            counters.add(new RoomCounter(roomSubmissions));
+        // вашиот код тука / your code here
+        List<RoomCounter> passedSubmissionsCounters = new ArrayList<>();
+
+        // for each list per room, add a new RoomCounter
+        for (List<Submission> list : rooms.values()){
+            passedSubmissionsCounters.add(new RoomCounter(list));
         }
 
-        startAndJoin(counters);
-
-        int total = 0;
-        for (RoomCounter counter : counters) {
-            total += counter.getPassed();
+        // start all threads so the labs are counted at the same time
+        for (RoomCounter c : passedSubmissionsCounters){
+            c.start();
         }
-        return total;
+
+        // wait for each thread to finish, then add its result
+        int totalPassedSubmissions = 0;
+        for (RoomCounter c : passedSubmissionsCounters) {
+            c.join();
+            totalPassedSubmissions += c.getPassed();
+        }
+        return totalPassedSubmissions;
     }
 
     // 4
     public Map<String, Integer> bestPointsConcurrently(String task) throws InterruptedException {
-        ConcurrentHashMap<String, Integer> best = new ConcurrentHashMap<>();
-
+        // вашиот код тука / your code here
+        ConcurrentHashMap<String, Integer> studentsBestPoints = new ConcurrentHashMap<>();
         List<Thread> threads = new ArrayList<>();
-        for (List<Submission> roomSubmissions : rooms.values()) {
+
+        for(List<Submission> roomSubList : rooms.values()) {
             threads.add(new Thread(() -> {
-                for (Submission s : roomSubmissions) {
-                    if (s.getTask().equals(task)) {
-                        best.merge(s.getStudentId(), s.getPoints(), Math::max);
-                    }
+                for(Submission s : roomSubList) {
+                    if(s.getTask().equals(task)) studentsBestPoints.merge(s.getStudentId(), s.getPoints(), Math::max);
                 }
             }));
         }
 
-        startAndJoin(threads);
-        return new TreeMap<>(best);
+        // start() and join() must be done separate since join() waits until the thread finishes
+        // and if you join right after u start one thread, it will wait before starting another one
+        // until the started thread is finished
+        for(Thread t : threads){
+            t.start();
+        }
+        for(Thread t : threads){
+            t.join();
+        }
+
+        return new TreeMap<>(studentsBestPoints);
     }
 
     // 5
     public Map<String, Integer> countSubmissionsByTask(int numThreads) throws InterruptedException {
+        // вашиот код тука / your code here
+        // put the submissions from every room into one list, so it can be cut into parts
         List<Submission> allSubmissions = all().collect(Collectors.toList());
-        int total = allSubmissions.size();
-        ConcurrentHashMap<String, Integer> counts = new ConcurrentHashMap<>();
+        int n = allSubmissions.size();
 
+        // <task, its # of submissions>, concurrently shared by all threads
+        ConcurrentHashMap<String, Integer> taskSubmissionCount = new ConcurrentHashMap<>();
         List<Thread> threads = new ArrayList<>();
-        for (int i = 0; i < numThreads; i++) {
-            int from = (int) ((long) i * total / numThreads);
-            int to = (int) ((long) (i + 1) * total / numThreads);
+
+        for(int i=0; i < numThreads; i++){
+            // start and end of this thread's part
+            int from = i * n / numThreads;
+            int to = (i+1) * n / numThreads;
+
+            List<Submission> part = allSubmissions.subList(from, to);
 
             threads.add(new Thread(() -> {
-                for (int j = from; j < to; j++) {
-                    counts.merge(allSubmissions.get(j).getTask(), 1, Integer::sum);
+                for(Submission s : part){
+                    taskSubmissionCount.merge(s.getTask(), 1, Integer::sum);
                 }
             }));
         }
 
-        startAndJoin(threads);
-        return new TreeMap<>(counts);
+        for(Thread t : threads){
+            t.start();
+        }
+        for(Thread t : threads){
+            t.join();
+        }
+
+        return new TreeMap<>(taskSubmissionCount);
     }
 
     // 6
     public Map<String, Double> averagePointsByRoom() throws InterruptedException, ExecutionException {
+        // вашиот код тука / your code here
+        // <room, future average>, sorted by room
+        Map<String, Future<Double>> roomAvgFutures = new TreeMap<>();
+        //in case zero rooms, make a pool of at least 1 room otherwise throws an illegalArgumentException
         ExecutorService executor = Executors.newFixedThreadPool(Math.max(1, rooms.size()));
-        try {
-            Map<String, Future<Double>> futures = new TreeMap<>();
-            for (Map.Entry<String, List<Submission>> entry : rooms.entrySet()) {
-                List<Submission> roomSubmissions = entry.getValue();
 
-                Callable<Double> averageTask = () -> {
-                    double sum = 0;
-                    for (Submission s : roomSubmissions) {
-                        sum += s.getPoints();
-                    }
-                    return roomSubmissions.isEmpty() ? 0.0 : sum / roomSubmissions.size();
-                };
+        for(String room : rooms.keySet()){
+            List<Submission> roomSubList = rooms.get(room);
 
-                futures.put(entry.getKey(), executor.submit(averageTask));
-            }
+            //get the avg points of all submissions for the room
+            Callable<Double> task = () -> roomSubList.stream().mapToInt(Submission::getPoints).average().orElse(0);
 
-            Map<String, Double> averages = new TreeMap<>();
-            for (Map.Entry<String, Future<Double>> entry : futures.entrySet()) {
-                averages.put(entry.getKey(), entry.getValue().get());
-            }
-            return averages;
-        } finally {
-            executor.shutdown();
+            // submit starts the work and immediately gives back a Future
+            roomAvgFutures.put(room, executor.submit(task));
         }
+
+        Map<String, Double> averages = new TreeMap<>();
+        for(String room : roomAvgFutures.keySet()){
+            averages.put(room, roomAvgFutures.get(room).get());
+        }
+        executor.shutdown();
+        return averages;
     }
 
     // 7
     public int countPassedWithSharedCounter() throws InterruptedException {
-        SharedCounter counter = new SharedCounter();
+        // вашиот код тука / your code here
+        SharedCounter sharedCount = new SharedCounter();
+        List<Thread> threadList = new ArrayList<>();
 
-        List<Thread> threads = new ArrayList<>();
-        for (List<Submission> roomSubmissions : rooms.values()) {
-            threads.add(new Thread(() -> {
-                for (Submission s : roomSubmissions) {
-                    if (s.getPoints() >= PASS) {
-                        counter.increment();
-                    }
+        for(List<Submission> roomList : rooms.values()){
+            threadList.add(new Thread(() -> {
+                for(Submission s : roomList){
+                    if(s.getPoints() >= PASS) sharedCount.increment();
                 }
             }));
         }
 
-        startAndJoin(threads);
-        return counter.get();
+        for(Thread t : threadList) t.start();
+        for(Thread t : threadList) t.join();
+
+        return sharedCount.get();
     }
 }
 
+// counts total passed submissions per given List of submissions
 class RoomCounter extends Thread {
     private final List<Submission> submissions;
     private int passed = 0;
@@ -345,13 +348,8 @@ class RoomCounter extends Thread {
 
     @Override
     public void run() {
-        int count = 0;
-        for (Submission s : submissions) {
-            if (s.getPoints() >= 50) {
-                count++;
-            }
-        }
-        passed = count;
+        // вашиот код тука / your code here
+        for (Submission s : submissions) if (s.getPoints() >= 50) passed++;
     }
 
     public int getPassed() {
@@ -359,6 +357,7 @@ class RoomCounter extends Thread {
     }
 }
 
+//Keeps a shared integer count
 class SharedCounter {
     private int count = 0;
 

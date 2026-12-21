@@ -1,4 +1,4 @@
-package Ispitni.vtorKolokvium.Vezbi.Exercise4;
+//package Ispitni.vtorKolokvium.Vezbi.Exercise4;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -6,92 +6,62 @@ import java.util.stream.Collectors;
 
 
 class File implements Comparable<File> {
-    private String name;
-    private Integer size;
-    private LocalDateTime creationTime;
+    char folder;
+    String name;
+    int size;
+    LocalDateTime createdAt;
 
-    public File(String name, Integer size, LocalDateTime creationTime) {
+    File(char folder, String name, int size, LocalDateTime createdAt) {
+        this.folder = folder;
         this.name = name;
         this.size = size;
-        this.creationTime = creationTime;
+        this.createdAt = createdAt;
     }
 
-    public String getName() {
-        return name;
-    }
-
-    public Integer getSize() {
+    public int getSize() {
         return size;
-    }
-
-    public LocalDateTime getCreationTime() {
-        return creationTime;
-    }
-
-    public boolean isHidden() {
-        return name.startsWith(".");
     }
 
     @Override
     public int compareTo(File other) {
-        return Comparator.comparing(File::getCreationTime)
-                .thenComparing(File::getName)
-                .thenComparingInt(File::getSize)
-                .compare(this, other);
+        int c = createdAt.compareTo(other.createdAt);   // 1. by creation time
+        if (c != 0) return c;
+        c = name.compareTo(other.name);                 // 2. by name
+        if (c != 0) return c;
+        return Integer.compare(size, other.size);       // 3. by size
     }
 
     @Override
     public String toString() {
-        return String.format("%-10s %5dB %s", name, size, creationTime);
+        return String.format("%-10s %5dB %s", name, size, createdAt);
     }
 }
 
-
 class FileSystem {
-    // folder name -> files in that folder, kept sorted by File.compareTo
-    private Map<Character, Set<File>> folders;
-
-    public FileSystem() {
-        folders = new TreeMap<>();
-    }
+    List<File> files = new ArrayList<>();
 
     public void addFile(char folder, String name, int size, LocalDateTime createdAt) {
-        folders.computeIfAbsent(folder, k -> new TreeSet<>())
-                .add(new File(name, size, createdAt));
-    }
-
-    private java.util.stream.Stream<File> allFiles() {
-        return folders.values().stream().flatMap(Set::stream);
+        files.add(new File(folder, name, size, createdAt));
     }
 
     public List<File> findAllHiddenFilesWithSizeLessThen(int size) {
-        return allFiles()
-                .filter(f -> f.isHidden() && f.getSize() < size)
+        return files.stream()
+                .filter(f -> f.name.startsWith(".") && f.size < size)
+                .sorted(Comparator.comparing((File f) -> f.folder)       // folder by folder
+                        .thenComparing(Comparator.naturalOrder())) //Comparator.naturalOrder() is the File's own compareTo method
                 .collect(Collectors.toList());
     }
 
-    public int totalSizeOfFilesFromFolders(List<Character> folderNames) {
-        return folderNames.stream()
-                .filter(folders::containsKey)
-                .flatMap(name -> folders.get(name).stream())
-                .mapToInt(File::getSize)
-                .sum();
+    public int totalSizeOfFilesFromFolders(List<Character> folders) {
+        return files.stream().filter(f -> folders.contains(f.folder)).mapToInt(File::getSize).sum();
     }
 
     public Map<Integer, Set<File>> byYear() {
-        return allFiles()
-                .collect(Collectors.groupingBy(
-                        f -> f.getCreationTime().getYear(),
-                        TreeMap::new,
-                        Collectors.toCollection(TreeSet::new)));
+        return files.stream().collect(Collectors.groupingBy(f -> f.createdAt.getYear(), Collectors.toSet()));
     }
 
     public Map<String, Long> sizeByMonthAndDay() {
-        return allFiles()
-                .collect(Collectors.groupingBy(
-                        f -> f.getCreationTime().getMonth() + "-" + f.getCreationTime().getDayOfMonth(),
-                        TreeMap::new,
-                        Collectors.summingLong(File::getSize)));
+        return files.stream().collect(Collectors.groupingBy(f -> f.createdAt.getMonth() + "-" + f.createdAt.getDayOfMonth(), Collectors.summingLong(File::getSize)));
     }
 }
 

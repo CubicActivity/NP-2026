@@ -143,86 +143,95 @@ public class Main {
 
     // TODO: shared state (allTickets + ReentrantReadWriteLock, BlockingQueue, salesLock, sold tickets, counters)
     static final List<Ticket> allTickets = new ArrayList<>();
-    static final ReentrantReadWriteLock ticketsLock = new ReentrantReadWriteLock();
-    static final BlockingQueue<Customer> customerQueue = new LinkedBlockingQueue<>();
-    static final ReentrantLock salesLock = new ReentrantLock();
-    static final Set<Integer> soldIds = ConcurrentHashMap.newKeySet();
+    static final BlockingQueue<Customer> waitingCustomers = new LinkedBlockingQueue<>();
+    static final Set<Integer> soldTicketIds = ConcurrentHashMap.newKeySet();
 
-    static final AtomicInteger handled = new AtomicInteger();
-    static final AtomicInteger sold = new AtomicInteger();
-    static final AtomicInteger rejected = new AtomicInteger();
-    static final AtomicInteger timeouts = new AtomicInteger();
+    static final ReentrantReadWriteLock allTicketsLock = new ReentrantReadWriteLock();
+    static final ReentrantLock salesLock = new ReentrantLock();
+
+    static final AtomicInteger handledCount = new AtomicInteger();
+    static final AtomicInteger soldCount = new AtomicInteger();
+    static final AtomicInteger rejectedCount = new AtomicInteger();
+    static final AtomicInteger timeoutCount = new AtomicInteger();
+
     static AtomicIntegerArray soldByCategory;
     static AtomicIntegerArray rejectedByCategory;
 
-    static void addTickets(List<Ticket> tickets, int k) {
-        for (int i = k; i < tickets.size(); i += 2) {
-            ticketsLock.writeLock().lock();
-            try {
-                allTickets.add(tickets.get(i));
-            } finally {
-                ticketsLock.writeLock().unlock();
+    static void addTickets(List<Ticket> inputTickets, int startIndex) {
+        for(int i=startIndex; i<inputTickets.size(); i+=2){
+            allTicketsLock.writeLock().lock();
+            try{
+                allTickets.add(inputTickets.get(i));
+            }
+            finally{
+                allTicketsLock.writeLock().unlock();
             }
         }
     }
 
-    static void addCustomers(List<Customer> customers, int k) {
-        try {
-            for (int i = k; i < customers.size(); i += 2) {
-                customerQueue.put(customers.get(i));
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+    static void addCustomers(List<Customer> inputCustomers, int startIndex) {
+        for(int i=startIndex; i<inputCustomers.size(); i+=2){
+            waitingCustomers.add(inputCustomers.get(i));
         }
     }
 
-    // Free ticket with the smallest id in the category, or null. Called while holding salesLock.
-    static Ticket findFreeTicket(int category) {
-        ticketsLock.readLock().lock();
-        try {
-            Ticket best = null;
-            for (Ticket t : allTickets) {
-                if (t.category == category && (best == null || t.id < best.id)
-                        && !soldIds.contains(t.id)) {
-                    best = t;
-                }
-            }
-            return best;
-        } finally {
-            ticketsLock.readLock().unlock();
-        }
-    }
-
-    static void reject(Customer c) {
-        rejected.incrementAndGet();
-        rejectedByCategory.incrementAndGet(c.category);
-    }
-
-    static void cashier() {
-        try {
-            Customer c;
-            while ((c = customerQueue.poll()) != null) {
-                handled.incrementAndGet();
-                if (!salesLock.tryLock(2, TimeUnit.SECONDS)) {
-                    timeouts.incrementAndGet();
-                    reject(c);
+    static Ticket findSmallestFreeTicket(int category) {
+        allTicketsLock.readLock().lock();
+        try{
+            Ticket smallestTicket = null;
+            for(Ticket ticket : allTickets){
+                if(ticket.category != category){
                     continue;
                 }
-                try {
-                    // Searching and marking happen under the same lock, so no ticket is sold twice
-                    Ticket t = findFreeTicket(c.category);
-                    if (t != null) {
-                        soldIds.add(t.id);
-                        sold.incrementAndGet();
-                        soldByCategory.incrementAndGet(c.category);
-                    } else {
-                        reject(c);
+                if(soldTicketIds.contains(ticket.id)){
+                    continue;
+                }
+                if(smallestTicket == null || ticket.id < smallestTicket.id){
+                    smallestTicket = ticket;
+                }
+            }
+            return smallestTicket;
+        }
+        finally{
+            allTicketsLock.readLock().unlock();
+        }
+    }
+
+    static void serveCustomers() {
+        try{
+            while(true){
+                Customer customer = waitingCustomers.poll();
+                if(customer == null){
+                    break;
+                }
+                handledCount.incrementAndGet();
+
+                boolean gotLock = salesLock.tryLock(2, TimeUnit.SECONDS);
+                if(!gotLock){
+                    timeoutCount.incrementAndGet();
+                    rejectedCount.incrementAndGet();
+                    rejectedByCategory.incrementAndGet(customer.category);
+                    continue;
+                }
+
+                try{
+                    Ticket ticket = findSmallestFreeTicket(customer.category);
+                    if(ticket != null){
+                        soldTicketIds.add(ticket.id);
+                        soldCount.incrementAndGet();
+                        soldByCategory.incrementAndGet(customer.category);
                     }
-                } finally {
+                    else{
+                        rejectedCount.incrementAndGet();
+                        rejectedByCategory.incrementAndGet(customer.category);
+                    }
+                }
+                finally{
                     salesLock.unlock();
                 }
             }
-        } catch (InterruptedException e) {
+        }
+        catch(InterruptedException e){
             Thread.currentThread().interrupt();
         }
     }
@@ -230,45 +239,70 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
         int K = sc.nextInt(), T = sc.nextInt(), C = sc.nextInt();
-        // TODO: read tickets and customers
-        List<Ticket> tickets = new ArrayList<>();
-        for (int i = 0; i < T; i++) tickets.add(new Ticket(sc.nextInt(), sc.nextInt()));
-        List<Customer> customers = new ArrayList<>();
-        for (int i = 0; i < C; i++) customers.add(new Customer(sc.nextInt(), sc.nextInt()));
 
         soldByCategory = new AtomicIntegerArray(K + 1);
         rejectedByCategory = new AtomicIntegerArray(K + 1);
 
-        // TODO: 4 generator threads, join()
-        List<Thread> generators = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            final int k = i;
-            generators.add(new Thread(() -> addTickets(tickets, k)));
-            generators.add(new Thread(() -> addCustomers(customers, k)));
+        // TODO: read tickets and customers
+        List<Ticket> inputTickets = new ArrayList<>();
+        for(int i=0; i<T; i++){
+            int ticketId = sc.nextInt();
+            int category = sc.nextInt();
+            inputTickets.add(new Ticket(ticketId, category));
         }
-        for (Thread t : generators) t.start();
-        for (Thread t : generators) t.join();
+
+        List<Customer> inputCustomers = new ArrayList<>();
+        for(int i=0; i<C; i++){
+            int customerId = sc.nextInt();
+            int category = sc.nextInt();
+            inputCustomers.add(new Customer(customerId, category));
+        }
+
+        // TODO: 4 generator threads, join()
+        Thread evenTicketsThread = new Thread(() -> addTickets(inputTickets, 0));
+        Thread oddTicketsThread = new Thread(() -> addTickets(inputTickets, 1));
+        Thread evenCustomersThread = new Thread(() -> addCustomers(inputCustomers, 0));
+        Thread oddCustomersThread = new Thread(() -> addCustomers(inputCustomers, 1));
+
+        evenTicketsThread.start();
+        oddTicketsThread.start();
+        evenCustomersThread.start();
+        oddCustomersThread.start();
+
+        evenTicketsThread.join();
+        oddTicketsThread.join();
+        evenCustomersThread.join();
+        oddCustomersThread.join();
 
         // TODO: ExecutorService with 3 cashiers
-        ExecutorService executor = Executors.newFixedThreadPool(3);
-        List<Future<?>> cashiers = new ArrayList<>();
-        for (int i = 0; i < 3; i++) cashiers.add(executor.submit(() -> cashier()));
-        executor.shutdown();
-        for (Future<?> f : cashiers) f.get(); // waits, and reports any exception from a cashier
+        ExecutorService cashiers = Executors.newFixedThreadPool(3);
+        for(int i=0; i<3; i++){
+            cashiers.submit(() -> serveCustomers());
+        }
+        cashiers.shutdown();
+        cashiers.awaitTermination(1, TimeUnit.HOURS);
 
         // TODO: print the result
-        int[] free = new int[K + 1];
-        for (Ticket t : allTickets) {
-            if (!soldIds.contains(t.id)) free[t.category]++;
+        for(int category=1; category<=K; category++){
+            int freeCount = 0;
+            for(Ticket ticket : allTickets){
+                if(ticket.category == category && !soldTicketIds.contains(ticket.id)){
+                    freeCount++;
+                }
+            }
+
+            System.out.println("CATEGORY " + category
+                    + " SOLD " + soldByCategory.get(category)
+                    + " REJECTED " + rejectedByCategory.get(category)
+                    + " FREE " + freeCount);
         }
-        for (int c = 1; c <= K; c++) {
-            System.out.println("CATEGORY " + c + " SOLD " + soldByCategory.get(c)
-                    + " REJECTED " + rejectedByCategory.get(c) + " FREE " + free[c]);
-        }
-        System.out.println("HANDLED " + handled.get());
-        System.out.println("SOLD " + sold.get());
-        System.out.println("REJECTED " + rejected.get());
-        System.out.println("TIMEOUTS " + timeouts.get());
-        System.out.println("DOUBLE_SOLD " + (sold.get() - soldIds.size()));
+
+        int doubleSoldCount = soldCount.get() - soldTicketIds.size();
+
+        System.out.println("HANDLED " + handledCount.get());
+        System.out.println("SOLD " + soldCount.get());
+        System.out.println("REJECTED " + rejectedCount.get());
+        System.out.println("TIMEOUTS " + timeoutCount.get());
+        System.out.println("DOUBLE_SOLD " + doubleSoldCount);
     }
 }

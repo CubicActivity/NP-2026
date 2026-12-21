@@ -1,4 +1,4 @@
-//package Ispitni.vtorKolokvium.Vezbi.Exercise4;
+package Ispitni.vtorKolokvium.Vezbi.Exercise4;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -22,13 +22,18 @@ class File implements Comparable<File> {
         return size;
     }
 
+    /*
+    Датотеките во секој фолдер се подредени според датумот на креирање
+    во растечки редослед, потоа според името лексикографски и
+    на крај според големината
+    */
     @Override
     public int compareTo(File other) {
-        int c = createdAt.compareTo(other.createdAt);   // 1. by creation time
-        if (c != 0) return c;
-        c = name.compareTo(other.name);                 // 2. by name
-        if (c != 0) return c;
-        return Integer.compare(size, other.size);       // 3. by size
+        int c = createdAt.compareTo(other.createdAt);
+        if (c != 0) return c; // if not same createdAt
+        c = name.compareTo(other.name);
+        if (c != 0) return c; //if not same name
+        return Integer.compare(size, other.size); // by size
     }
 
     @Override
@@ -47,8 +52,8 @@ class FileSystem {
     public List<File> findAllHiddenFilesWithSizeLessThen(int size) {
         return files.stream()
                 .filter(f -> f.name.startsWith(".") && f.size < size)
-                .sorted(Comparator.comparing((File f) -> f.folder)       // folder by folder
-                        .thenComparing(Comparator.naturalOrder())) //Comparator.naturalOrder() is the File's own compareTo method
+                .sorted(Comparator.comparing((File f) -> f.folder)       // sorted by folder lexicographically
+                        .thenComparing(Comparator.naturalOrder())) // Comparator.naturalOrder() is the File's own compareTo method
                 .collect(Collectors.toList());
     }
 

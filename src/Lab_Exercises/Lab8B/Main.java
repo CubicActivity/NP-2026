@@ -30,6 +30,8 @@ public class Main {
     static final ReentrantLock salesLock = new ReentrantLock(true);
     static final Set<Integer> soldTicketIds = new HashSet<>();
 
+    static final Random r = new Random();
+
     // Counters
     static final AtomicInteger customerId = new AtomicInteger(1);
     static final AtomicInteger handled = new AtomicInteger();
@@ -42,8 +44,6 @@ public class Main {
     static final AtomicInteger[] rejectedByCategory = new AtomicInteger[4];
 
     public static void main(String[] args) throws InterruptedException {
-        Random r = new Random();
-
         for (int i = 0; i < 4; i++) {
             soldByCategory[i] = new AtomicInteger();
             rejectedByCategory[i] = new AtomicInteger();
@@ -59,49 +59,14 @@ public class Main {
         ExecutorService customers = Executors.newFixedThreadPool(2);
 
         for (int i = 0; i < 2; i++) {
-            customers.submit(() -> {
-                while (true) {
-                    int category = r.nextInt(1, 4);
-                    waitingCustomers.put(new Customer(customerId.getAndIncrement(), category));
-                    Thread.sleep(r.nextInt(150, 301));
-                }
-            });
+            customers.submit(Main::addCustomers);
         }
 
         // 3 cashiers
         ExecutorService cashiers = Executors.newFixedThreadPool(3);
 
         for (int i = 0; i < 3; i++) {
-            cashiers.submit(() -> {
-                while (true) {
-                    Customer customer = waitingCustomers.poll(500, TimeUnit.MILLISECONDS);
-
-                    if (customer == null) {
-                        continue;
-                    }
-
-                    if (!salesLock.tryLock(2, TimeUnit.SECONDS)) {
-                        timeouts.incrementAndGet();
-                        reject(customer);
-                        handled.incrementAndGet();
-                        continue;
-                    }
-
-                    try {
-                        Thread.sleep(r.nextInt(50, 151));
-                        allTicketsLock.writeLock().lock();
-
-                        try {
-                            sellTicket(customer);
-                            handled.incrementAndGet();
-                        } finally {
-                            allTicketsLock.writeLock().unlock();
-                        }
-                    } finally {
-                        salesLock.unlock();
-                    }
-                }
-            });
+            cashiers.submit(Main::serveCustomers);
         }
 
         // Print the results every 3 seconds
@@ -147,6 +112,19 @@ public class Main {
         }
     }
 
+    static void addCustomers() {
+        while (true) {
+            try {
+                int category = r.nextInt(1, 4);
+                waitingCustomers.put(new Customer(customerId.getAndIncrement(), category));
+                Thread.sleep(r.nextInt(150, 301));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+    }
+
     static Ticket findSmallestFreeTicket(int category) {
         allTicketsLock.readLock().lock();
 
@@ -184,6 +162,42 @@ public class Main {
         sold.incrementAndGet();
         soldByCategory[customer.category].incrementAndGet();
     }
+
+    static void serveCustomers() {
+        while (true) {
+            try {
+                Customer customer = waitingCustomers.poll(500, TimeUnit.MILLISECONDS);
+
+                if (customer == null) {
+                    continue;
+                }
+
+                if (!salesLock.tryLock(2, TimeUnit.SECONDS)) {
+                    timeouts.incrementAndGet();
+                    reject(customer);
+                    handled.incrementAndGet();
+                    continue;
+                }
+
+                try {
+                    Thread.sleep(r.nextInt(50, 151));
+
+                    allTicketsLock.writeLock().lock();
+                    try {
+                        sellTicket(customer);
+                        handled.incrementAndGet();
+                    } finally {
+                        allTicketsLock.writeLock().unlock();
+                    }
+                } finally {
+                    salesLock.unlock();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+    }
 }
 // using the seperate Runnable approach to print
 /*
@@ -217,6 +231,8 @@ public class Main {
     static final ReentrantLock salesLock = new ReentrantLock(true);
     static final Set<Integer> soldTicketIds = new HashSet<>();
 
+    static final Random r = new Random();
+
     // Counters
     static final AtomicInteger customerId = new AtomicInteger(1);
     static final AtomicInteger handled = new AtomicInteger();
@@ -229,8 +245,6 @@ public class Main {
     static final AtomicInteger[] rejectedByCategory = new AtomicInteger[4];
 
     public static void main(String[] args) throws InterruptedException {
-        Random r = new Random();
-
         for (int i = 0; i < 4; i++) {
             soldByCategory[i] = new AtomicInteger();
             rejectedByCategory[i] = new AtomicInteger();
@@ -246,49 +260,14 @@ public class Main {
         ExecutorService customers = Executors.newFixedThreadPool(2);
 
         for (int i = 0; i < 2; i++) {
-            customers.submit(() -> {
-                while (true) {
-                    int category = r.nextInt(1, 4);
-                    waitingCustomers.put(new Customer(customerId.getAndIncrement(), category));
-                    Thread.sleep(r.nextInt(150, 301));
-                }
-            });
+            customers.submit(Main::addCustomers);
         }
 
         // 3 cashiers
         ExecutorService cashiers = Executors.newFixedThreadPool(3);
 
         for (int i = 0; i < 3; i++) {
-            cashiers.submit(() -> {
-                while (true) {
-                    Customer customer = waitingCustomers.poll(500, TimeUnit.MILLISECONDS);
-
-                    if (customer == null) {
-                        continue;
-                    }
-
-                    if (!salesLock.tryLock(2, TimeUnit.SECONDS)) {
-                        timeouts.incrementAndGet();
-                        reject(customer);
-                        handled.incrementAndGet();
-                        continue;
-                    }
-
-                    try {
-                        Thread.sleep(r.nextInt(50, 151));
-                        allTicketsLock.writeLock().lock();
-
-                        try {
-                            sellTicket(customer);
-                            handled.incrementAndGet();
-                        } finally {
-                            allTicketsLock.writeLock().unlock();
-                        }
-                    } finally {
-                        salesLock.unlock();
-                    }
-                }
-            });
+            cashiers.submit(Main::serveCustomers);
         }
 
         // Print the results every 3 seconds
@@ -338,6 +317,19 @@ public class Main {
         print.run();
     }
 
+    static void addCustomers() {
+        while (true) {
+            try {
+                int category = r.nextInt(1, 4);
+                waitingCustomers.put(new Customer(customerId.getAndIncrement(), category));
+                Thread.sleep(r.nextInt(150, 301));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+    }
+
     static Ticket findSmallestFreeTicket(int category) {
         allTicketsLock.readLock().lock();
 
@@ -374,6 +366,42 @@ public class Main {
         soldTicketIds.add(ticket.id);
         sold.incrementAndGet();
         soldByCategory[customer.category].incrementAndGet();
+    }
+
+    static void serveCustomers() {
+        while (true) {
+            try {
+                Customer customer = waitingCustomers.poll(500, TimeUnit.MILLISECONDS);
+
+                if (customer == null) {
+                    continue;
+                }
+
+                if (!salesLock.tryLock(2, TimeUnit.SECONDS)) {
+                    timeouts.incrementAndGet();
+                    reject(customer);
+                    handled.incrementAndGet();
+                    continue;
+                }
+
+                try {
+                    Thread.sleep(r.nextInt(50, 151));
+
+                    allTicketsLock.writeLock().lock();
+                    try {
+                        sellTicket(customer);
+                        handled.incrementAndGet();
+                    } finally {
+                        allTicketsLock.writeLock().unlock();
+                    }
+                } finally {
+                    salesLock.unlock();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
     }
 }
 */

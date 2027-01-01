@@ -1,4 +1,4 @@
-//package Ispitni.vtorKolokvium.Vezbi.Exercise1;
+package Ispitni.vtorKolokvium.Vezbi.Exercise1;
 
 import java.util.*;
 

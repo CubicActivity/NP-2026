@@ -1,4 +1,4 @@
-//package Kolokvium.prvKolokvium;
+package Ispitni.prvKolokvium.Vezbi.Exercise6;
 
 import java.util.ArrayList;
 import java.util.Comparator;

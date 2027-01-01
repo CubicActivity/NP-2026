@@ -1,4 +1,4 @@
-//package Ispitni.vtorKolokvium.Vezbi.Exercise26;
+package Ispitni.vtorKolokvium.Vezbi.Exercise26;
 
 import java.io.BufferedReader;
 import java.io.InputStream;

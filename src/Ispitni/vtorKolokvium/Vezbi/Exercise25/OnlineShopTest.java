@@ -75,7 +75,7 @@ class OnlineShop {
     private final Map<String, Product> products;
 
     OnlineShop() {
-        products = new LinkedHashMap<>();
+        products = new HashMap<>();
     }
 
     void addProduct(String category, String id, String name, LocalDateTime createdAt, double price){
